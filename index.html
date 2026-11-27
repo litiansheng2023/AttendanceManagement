@@ -220,12 +220,23 @@
     }
 
     /* ===== 入力フィールド ===== */
-    .input-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem 1.25rem; }
-    .input-field { display: flex; flex-direction: column; gap: 0.25rem; min-width: 140px; position: relative; }
+    .input-row { 
+      display: flex; 
+      flex-wrap: wrap; /* 横幅に応じて折り返し許可 */
+      align-items: flex-end; 
+      gap: 0.75rem 1rem;
+    }
+    .input-field { 
+      display: flex; 
+      flex-direction: column; 
+      gap: 0.25rem; 
+      flex-shrink: 0;
+    }
     .input-field label {
       font: var(--md-sys-typescale-label-small);
       color: var(--md-sys-color-on-surface-variant);
-      padding-left: 0.75rem; white-space: nowrap;
+      padding-left: 0; /* 左揃えにするためパディングを削除 */
+      white-space: nowrap;
     }
     .input-field input[type="date"],
     .input-field input[type="time"],
@@ -237,17 +248,32 @@
       color: var(--md-sys-color-on-surface);
       outline: none; transition: border-color 0.2s; height: 52px;
     }
+    
+    /* 幅を少し広げてアイコンと被らないようにする */
+    .input-field input[type="date"] { width: 155px; }
+    .input-field input[type="time"] { width: 145px; }
+    
+    /* 日報残業だけを極端に狭くする */
+    .input-daily-overtime { 
+      width: 75px !important; 
+      padding: 0.75rem 0.5rem !important; 
+      text-align: center;
+    }
+
     .input-field input:focus {
       border-color: var(--md-sys-color-primary);
       border-width: 2px;
       padding: calc(0.75rem - 1px) calc(1rem - 1px);
+    }
+    .input-daily-overtime:focus {
+      padding: calc(0.75rem - 1px) calc(0.5rem - 1px) !important;
     }
     .input-field input:hover { border-color: var(--md-sys-color-on-surface); }
 
     /* 半日休暇セレクト */
     .half-day-select {
       font: var(--md-sys-typescale-body-medium);
-      padding: 0.75rem 2.5rem 0.75rem 1rem;
+      padding: 0.75rem 2rem 0.75rem 0.75rem;
       border-radius: var(--md-sys-shape-corner-small);
       border: 1px solid var(--md-sys-color-outline);
       background: var(--md-sys-color-surface-container-lowest);
@@ -255,29 +281,36 @@
       outline: none; cursor: pointer; appearance: none;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='%2346464F'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
-      background-position: right 0.75rem center;
+      background-position: right 0.5rem center;
       background-size: 18px;
       height: 52px;
-      min-width: 160px;
+      width: 120px;
       transition: border-color 0.2s;
     }
     .half-day-select:focus {
       border-color: var(--md-sys-color-primary);
       border-width: 2px;
-      padding: calc(0.75rem - 1px) calc(2.5rem - 1px) calc(0.75rem - 1px) calc(1rem - 1px);
+      padding: calc(0.75rem - 1px) calc(2rem - 1px) calc(0.75rem - 1px) calc(0.75rem - 1px);
     }
     .half-day-select:hover { border-color: var(--md-sys-color-on-surface); }
 
     /* ===== カスタムチェックボックス ===== */
-    .holiday-field { display: flex; flex-direction: column; gap: 0.25rem; padding-bottom: 2px; }
+    .holiday-field { 
+      display: flex; 
+      flex-direction: column; 
+      gap: 0.25rem; 
+      padding-bottom: 2px; 
+      flex-shrink: 0;
+    }
     .holiday-field > label {
       font: var(--md-sys-typescale-label-small);
       color: var(--md-sys-color-on-surface-variant);
-      padding-left: 0.75rem; white-space: nowrap;
+      padding-left: 0; /* 左揃えにするためパディングを削除 */
+      white-space: nowrap;
     }
     .custom-checkbox-container {
-      display: flex; align-items: center; gap: 0.5rem;
-      height: 52px; padding: 0 0.5rem;
+      display: flex; align-items: center; gap: 0.4rem;
+      height: 52px; padding: 0 0.25rem;
       cursor: pointer; user-select: none;
     }
     .custom-checkbox-container:hover .checkbox-box { border-color: var(--md-sys-color-on-surface); }
@@ -584,20 +617,21 @@
               <input type="time" id="inputStart" step="1" value="08:30:00">
             </div>
             <div class="input-field">
-              <label>終了時間 (空欄可)</label>
+              <label>終了時間</label>
               <input type="time" id="inputEnd" step="1">
             </div>
-            <div class="input-field" style="min-width: 120px;">
+            <div class="input-field">
               <label>日報残業 (H)</label>
-              <input type="number" id="inputDailyOvertime" step="0.1" placeholder="例: 1.5">
+              <!-- class="input-daily-overtime" で極端に幅を狭める -->
+              <input type="number" id="inputDailyOvertime" class="input-daily-overtime" step="0.1" placeholder="1.5">
             </div>
 
-            <div class="input-field" style="min-width: 140px;">
+            <div class="input-field">
               <label>半日休暇</label>
               <select id="inputHalfDay" class="half-day-select">
                 <option value="">なし</option>
-                <option value="am">午前休（午後出勤）</option>
-                <option value="pm">午後休（午前出勤）</option>
+                <option value="am">午前休</option>
+                <option value="pm">午後休</option>
               </select>
             </div>
 
