@@ -244,6 +244,30 @@
     }
     .input-field input:hover { border-color: var(--md-sys-color-on-surface); }
 
+    /* 半日休暇セレクト */
+    .half-day-select {
+      font: var(--md-sys-typescale-body-medium);
+      padding: 0.75rem 2.5rem 0.75rem 1rem;
+      border-radius: var(--md-sys-shape-corner-small);
+      border: 1px solid var(--md-sys-color-outline);
+      background: var(--md-sys-color-surface-container-lowest);
+      color: var(--md-sys-color-on-surface);
+      outline: none; cursor: pointer; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='%2346464F'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.75rem center;
+      background-size: 18px;
+      height: 52px;
+      min-width: 160px;
+      transition: border-color 0.2s;
+    }
+    .half-day-select:focus {
+      border-color: var(--md-sys-color-primary);
+      border-width: 2px;
+      padding: calc(0.75rem - 1px) calc(2.5rem - 1px) calc(0.75rem - 1px) calc(1rem - 1px);
+    }
+    .half-day-select:hover { border-color: var(--md-sys-color-on-surface); }
+
     /* ===== カスタムチェックボックス ===== */
     .holiday-field { display: flex; flex-direction: column; gap: 0.25rem; padding-bottom: 2px; }
     .holiday-field > label {
@@ -304,7 +328,7 @@
 
     /* ===== テーブル ===== */
     .table-wrapper { overflow-x: auto; border-radius: var(--md-sys-shape-corner-large); }
-    table { width: 100%; border-collapse: collapse; font: var(--md-sys-typescale-body-medium); min-width: 800px; }
+    table { width: 100%; border-collapse: collapse; font: var(--md-sys-typescale-body-medium); min-width: 900px; }
     th {
       text-align: left; padding: 1rem 0.75rem; font: var(--md-sys-typescale-title-small);
       color: var(--md-sys-color-on-surface-variant); border-bottom: 1px solid var(--md-sys-color-outline-variant);
@@ -525,6 +549,8 @@
                   <th>労働時間 (H)</th>
                   <th>残業時間 (H)</th>
                   <th>日報残業 (H)</th>
+                  <th>半日休暇</th>
+                  <th>休日</th>
                   <th style="min-width:80px;">操作</th>
                 </tr>
               </thead>
@@ -559,7 +585,16 @@
               <label>日報残業 (H)</label>
               <input type="number" id="inputDailyOvertime" step="0.1" placeholder="例: 1.5">
             </div>
-            
+
+            <div class="input-field" style="min-width: 140px;">
+              <label>半日休暇</label>
+              <select id="inputHalfDay" class="half-day-select">
+                <option value="">なし</option>
+                <option value="am">午前休（午後出勤）</option>
+                <option value="pm">午後休（午前出勤）</option>
+              </select>
+            </div>
+
             <div class="holiday-field">
               <label>休日</label>
               <label class="custom-checkbox-container">
@@ -824,6 +859,10 @@
       }
 
       // ===== ユーティリティ =====
+      const STANDARD_WORK_HOURS = 9;
+      const AM_HALF_BASE = 4.5;  // 午前休（午後出勤）の基準時間
+      const PM_HALF_BASE = 3.5;  // 午後休（午前出勤）の基準時間
+
       function parseTimeToDecimal(timeStr) {
         if (!timeStr) return 0;
         const parts = timeStr.split(':');
@@ -842,10 +881,18 @@
         return Math.max(0, end - start);
       }
 
-      function calcOvertime(startStr, endStr, isHoliday) {
+      function calcOvertime(startStr, endStr, isHoliday, halfDay) {
         const work = calcWorkHours(startStr, endStr);
         if (isHoliday) return work;
-        return Math.max(0, work - 9);
+
+        let baseHours = STANDARD_WORK_HOURS;
+        if (halfDay === 'am') {
+          baseHours = AM_HALF_BASE;  // 午前休：午後出勤は4.5H基準
+        } else if (halfDay === 'pm') {
+          baseHours = PM_HALF_BASE;  // 午後休：午前出勤は3.5H基準
+        }
+
+        return Math.max(0, work - baseHours);
       }
 
       function normalizeTimeInput(timeStr) {
@@ -881,6 +928,10 @@
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       }
 
+      function normalizeHalfDay(val) {
+        return (val === 'am' || val === 'pm') ? val : null;
+      }
+
       // ===== 状態 =====
       let records = [];
       let currentMonth = '';
@@ -909,6 +960,7 @@
       const inputEnd = document.getElementById('inputEnd');
       const inputDailyOvertime = document.getElementById('inputDailyOvertime');
       const inputIsHoliday = document.getElementById('inputIsHoliday');
+      const inputHalfDay = document.getElementById('inputHalfDay');
       const addRecordBtn = document.getElementById('addRecordBtn');
 
       const importFileInput = document.getElementById('importFileInput');
@@ -1007,7 +1059,7 @@
       function renderTable() {
         const filtered = getFilteredRecords();
         if (filtered.length === 0) {
-          tableBody.innerHTML = `<tr><td colspan="7" class="empty-message">この月の勤怠データはありません</td></tr>`;
+          tableBody.innerHTML = `<tr><td colspan="9" class="empty-message">この月の勤怠データはありません</td></tr>`;
           updateSummary();
           return;
         }
@@ -1024,6 +1076,13 @@
               <td>—</td>
               <td>—</td>
               <td><input type="number" step="0.1" class="td-input number" id="edit-dailyOvertime" value="${editBuffer.dailyOvertime !== null && editBuffer.dailyOvertime !== undefined ? editBuffer.dailyOvertime : ''}"></td>
+              <td>
+                <select class="td-input" id="edit-halfDay" style="min-width: 100px;">
+                  <option value="" ${!editBuffer.halfDay ? 'selected' : ''}>なし</option>
+                  <option value="am" ${editBuffer.halfDay === 'am' ? 'selected' : ''}>午前休</option>
+                  <option value="pm" ${editBuffer.halfDay === 'pm' ? 'selected' : ''}>午後休</option>
+                </select>
+              </td>
               <td>
                 <label class="edit-checkbox-container">
                   <input type="checkbox" id="edit-isHoliday" ${editBuffer.isHoliday ? 'checked' : ''}>
@@ -1048,8 +1107,9 @@
             const displayOvertime = r.dailyOvertime !== null && r.dailyOvertime !== undefined ? r.dailyOvertime.toFixed(1) : '—';
             const isMissingEnd = !r.end;
             const workHours = calcWorkHours(r.start, r.end);
-            const overtime = calcOvertime(r.start, r.end, r.isHoliday);
+            const overtime = calcOvertime(r.start, r.end, r.isHoliday, r.halfDay);
             const rowClass = r.isHoliday ? 'class="holiday-row"' : '';
+            const halfDayLabel = r.halfDay === 'am' ? '午前休' : r.halfDay === 'pm' ? '午後休' : '—';
 
             html += `<tr data-id="${r.id}" ${rowClass}>
               <td>${r.date}</td>
@@ -1058,6 +1118,15 @@
               <td>${workHours.toFixed(2)}</td>
               <td>${overtime.toFixed(2)}</td>
               <td>${displayOvertime}</td>
+              <td>${halfDayLabel}</td>
+              <td>
+                <label class="edit-checkbox-container" style="pointer-events:none;">
+                  <input type="checkbox" ${r.isHoliday ? 'checked' : ''} disabled>
+                  <div class="checkbox-box">
+                    <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                  </div>
+                </label>
+              </td>
               <td>
                 <div class="action-btns">
                   <button class="icon-btn edit" data-action="edit" data-id="${r.id}" title="編集">
@@ -1105,6 +1174,7 @@
           const endVal = document.getElementById('edit-end')?.value;
           const dailyOvertimeVal = document.getElementById('edit-dailyOvertime')?.value;
           const isHolidayVal = document.getElementById('edit-isHoliday')?.checked || false;
+          const halfDayVal = normalizeHalfDay(document.getElementById('edit-halfDay')?.value);
 
           if (!dateVal || !startVal) {
             alert('日付、開始時間を入力してください');
@@ -1115,7 +1185,7 @@
           const endStr = endVal ? timeInputToFullStr(endVal) : '';
 
           const workHours = calcWorkHours(startStr, endStr);
-          const overtime = calcOvertime(startStr, endStr, isHolidayVal);
+          const overtime = calcOvertime(startStr, endStr, isHolidayVal, halfDayVal);
           const newDailyOvertime = dailyOvertimeVal === '' ? null : parseFloat(dailyOvertimeVal);
 
           const updated = {
@@ -1127,6 +1197,7 @@
             overtime: overtime,
             dailyOvertime: newDailyOvertime,
             isHoliday: isHolidayVal,
+            halfDay: halfDayVal,
           };
 
           await saveRecord(updated);
@@ -1162,7 +1233,7 @@
       function updateSummary() {
         const filtered = getFilteredRecords();
         const totalWork = filtered.reduce((sum, r) => sum + calcWorkHours(r.start, r.end), 0);
-        const totalOvertime = filtered.reduce((sum, r) => sum + calcOvertime(r.start, r.end, r.isHoliday), 0);
+        const totalOvertime = filtered.reduce((sum, r) => sum + calcOvertime(r.start, r.end, r.isHoliday, r.halfDay), 0);
         const totalDailyOvertime = filtered.reduce((sum, r) => {
           if (r.dailyOvertime !== null && r.dailyOvertime !== undefined) return sum + r.dailyOvertime;
           return sum;
@@ -1198,7 +1269,7 @@
               const d = new Date(r.date);
               return `${d.getMonth() + 1}/${d.getDate()}`;
             });
-            overtimeValues = filtered.map(r => calcOvertime(r.start, r.end, r.isHoliday));
+            overtimeValues = filtered.map(r => calcOvertime(r.start, r.end, r.isHoliday, r.halfDay));
             chartLabel = '残業時間 (h)';
           }
         } else {
@@ -1209,7 +1280,7 @@
           records.forEach(r => {
             if (r.date.startsWith(year)) {
               const monthIndex = parseInt(r.date.slice(5, 7), 10) - 1;
-              monthlyTotals[monthIndex] += calcOvertime(r.start, r.end, r.isHoliday);
+              monthlyTotals[monthIndex] += calcOvertime(r.start, r.end, r.isHoliday, r.halfDay);
             }
           });
 
@@ -1222,7 +1293,7 @@
         let yearTotal = 0;
         records.forEach(r => {
           if (r.date.startsWith(targetYear)) {
-            yearTotal += calcOvertime(r.start, r.end, r.isHoliday);
+            yearTotal += calcOvertime(r.start, r.end, r.isHoliday, r.halfDay);
           }
         });
         statYear.textContent = targetYear;
@@ -1315,6 +1386,7 @@
         const endVal = inputEnd.value;
         const dailyOvertimeVal = inputDailyOvertime.value;
         const isHolidayVal = inputIsHoliday.checked || false;
+        const halfDayVal = normalizeHalfDay(inputHalfDay.value);
 
         if (!dateVal || !startVal) {
           alert('日付、開始時間を入力してください');
@@ -1331,7 +1403,7 @@
         }
 
         const workHours = calcWorkHours(startStr, endStr);
-        const overtime = calcOvertime(startStr, endStr, isHolidayVal);
+        const overtime = calcOvertime(startStr, endStr, isHolidayVal, halfDayVal);
         const dailyOvertime = dailyOvertimeVal === '' ? null : parseFloat(dailyOvertimeVal);
 
         const newRecord = {
@@ -1342,6 +1414,7 @@
           workHours: workHours,
           overtime: overtime,
           isHoliday: isHolidayVal,
+          halfDay: halfDayVal,
         };
 
         const newId = await saveRecord(newRecord);
@@ -1368,10 +1441,11 @@
         inputEnd.value = ''; 
         inputDailyOvertime.value = '';
         inputIsHoliday.checked = false;
+        inputHalfDay.value = '';
         const today = new Date();
         inputDate.value = formatDateToYMD(today);
 
-        // 【新功能】添加成功后自动跳转到考勤一览页面
+        // 添加成功后自动跳转到考勤一览页面
         const navDashboard = document.querySelector('.nav-item[data-view="dashboard"]');
         if (navDashboard) {
           navDashboard.click();
@@ -1405,14 +1479,16 @@
                 const startStr = normalizeTimeInput(r.start);
                 const endStr = r.end ? normalizeTimeInput(r.end) : '';
                 const isHoliday = !!r.isHoliday;
+                const halfDay = normalizeHalfDay(r.halfDay);
                 return {
                   date: r.date,
                   start: startStr,
                   end: endStr,
                   dailyOvertime: r.dailyOvertime !== undefined ? r.dailyOvertime : null,
                   workHours: calcWorkHours(startStr, endStr),
-                  overtime: calcOvertime(startStr, endStr, isHoliday),
+                  overtime: calcOvertime(startStr, endStr, isHoliday, halfDay),
                   isHoliday: isHoliday,
+                  halfDay: halfDay,
                 };
               });
 
