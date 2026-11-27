@@ -109,7 +109,7 @@
     .nav-capsule {
       position: absolute; left: 0; top: 0; width: 100%; height: 56px;
       background: var(--md-sys-color-secondary-container);
-      border-radius: 50px; /* 始终全圆角 */
+      border-radius: 50px;
       transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
       z-index: 1;
       pointer-events: none;
@@ -328,7 +328,7 @@
 
     /* ===== テーブル ===== */
     .table-wrapper { overflow-x: auto; border-radius: var(--md-sys-shape-corner-large); }
-    table { width: 100%; border-collapse: collapse; font: var(--md-sys-typescale-body-medium); min-width: 900px; }
+    table { width: 100%; border-collapse: collapse; font: var(--md-sys-typescale-body-medium); min-width: 800px; }
     th {
       text-align: left; padding: 1rem 0.75rem; font: var(--md-sys-typescale-title-small);
       color: var(--md-sys-color-on-surface-variant); border-bottom: 1px solid var(--md-sys-color-outline-variant);
@@ -342,6 +342,12 @@
     }
     tr:last-child td { border-bottom: none; }
     tbody tr:hover td { background: var(--md-sys-color-surface-container-high); }
+
+    /* ===== 半日休暇・休日列は通常非表示、編集時のみ表示 ===== */
+    .table-wrapper:not(.editing-mode) .col-halfday,
+    .table-wrapper:not(.editing-mode) .col-holiday {
+      display: none;
+    }
 
     /* 休日（周末）の行のスタイル */
     tr.holiday-row td {
@@ -539,7 +545,7 @@
               <select id="monthSelect"></select>
             </div>
           </div>
-          <div class="table-wrapper">
+          <div class="table-wrapper" id="tableWrapper">
             <table>
               <thead>
                 <tr>
@@ -549,8 +555,8 @@
                   <th>労働時間 (H)</th>
                   <th>残業時間 (H)</th>
                   <th>日報残業 (H)</th>
-                  <th>半日休暇</th>
-                  <th>休日</th>
+                  <th class="col-halfday">半日休暇</th>
+                  <th class="col-holiday">休日</th>
                   <th style="min-width:80px;">操作</th>
                 </tr>
               </thead>
@@ -942,6 +948,7 @@
       let chartInstance = null;
 
       const tableBody = document.getElementById('tableBody');
+      const tableWrapper = document.getElementById('tableWrapper');
       const summaryRow = document.getElementById('summaryRow');
       const monthSelect = document.getElementById('monthSelect');
       const chartMonthSelect = document.getElementById('chartMonthSelect');
@@ -1056,7 +1063,18 @@
         }
       }
 
+      // 編集モードに応じてテーブルのクラスを切り替える
+      function updateEditingModeClass() {
+        if (editingId !== null) {
+          tableWrapper.classList.add('editing-mode');
+        } else {
+          tableWrapper.classList.remove('editing-mode');
+        }
+      }
+
       function renderTable() {
+        updateEditingModeClass();
+
         const filtered = getFilteredRecords();
         if (filtered.length === 0) {
           tableBody.innerHTML = `<tr><td colspan="9" class="empty-message">この月の勤怠データはありません</td></tr>`;
@@ -1076,14 +1094,14 @@
               <td>—</td>
               <td>—</td>
               <td><input type="number" step="0.1" class="td-input number" id="edit-dailyOvertime" value="${editBuffer.dailyOvertime !== null && editBuffer.dailyOvertime !== undefined ? editBuffer.dailyOvertime : ''}"></td>
-              <td>
+              <td class="col-halfday">
                 <select class="td-input" id="edit-halfDay" style="min-width: 100px;">
                   <option value="" ${!editBuffer.halfDay ? 'selected' : ''}>なし</option>
                   <option value="am" ${editBuffer.halfDay === 'am' ? 'selected' : ''}>午前休</option>
                   <option value="pm" ${editBuffer.halfDay === 'pm' ? 'selected' : ''}>午後休</option>
                 </select>
               </td>
-              <td>
+              <td class="col-holiday">
                 <label class="edit-checkbox-container">
                   <input type="checkbox" id="edit-isHoliday" ${editBuffer.isHoliday ? 'checked' : ''}>
                   <div class="checkbox-box">
@@ -1118,8 +1136,8 @@
               <td>${workHours.toFixed(2)}</td>
               <td>${overtime.toFixed(2)}</td>
               <td>${displayOvertime}</td>
-              <td>${halfDayLabel}</td>
-              <td>
+              <td class="col-halfday">${halfDayLabel}</td>
+              <td class="col-holiday">
                 <label class="edit-checkbox-container" style="pointer-events:none;">
                   <input type="checkbox" ${r.isHoliday ? 'checked' : ''} disabled>
                   <div class="checkbox-box">
